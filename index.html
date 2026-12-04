@@ -22,7 +22,7 @@ html,body{margin:0;height:100%;width:100%;overflow:hidden;position:fixed;overscr
 body.locked,body.locked *{touch-action:none}
 button,input{font-family:inherit}
 #app{position:fixed;left:0;top:0;right:0;bottom:0;overflow:hidden;background:linear-gradient(#8fd2ff 0%,#c9b6ff 45%,#ffc6de 80%,#ffe0b3 100%)}
-body.locked #app{background:#1f120b}
+body.locked #app{background:var(--lkbg,#1f120b)}
 #bg{position:absolute;left:0;top:0;right:0;bottom:0;overflow:hidden;pointer-events:none}
 #bg i{position:absolute;width:16px;height:6px;border-radius:4px;opacity:.55;transform:rotate(var(--r));animation:drift linear infinite}
 body.locked #bg{display:none}
@@ -119,7 +119,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 .lockbtn{width:100%;max-width:440px;animation:glowbtn 2s ease-in-out infinite}@keyframes glowbtn{50%{filter:brightness(1.1) saturate(1.1)}}
 @media (orientation:landscape) and (min-width:820px){.pbody{flex-direction:row}.ppanel{width:380px;max-height:none;border-top:0;border-left:4px solid var(--brown)}.pstage{flex:1}}
 /* lock screen */
-#lock{background:#1f120b}
+#lock{background:var(--lkbg,#1f120b)}
 #lkBox{position:absolute;background:#111}.stagebox.lk{box-shadow:0 0 0 2px rgba(255,255,255,.12)}
 #lkPad{position:absolute;z-index:2;touch-action:none;-webkit-touch-callout:none}
 .dock{position:absolute;left:0;top:0;right:0;height:60px;padding:0 max(10px,env(safe-area-inset-left));display:flex;align-items:center;gap:8px;background:linear-gradient(#7b4527,#5b2f19);border-bottom:3px solid #2e1608;z-index:5}
@@ -173,6 +173,12 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 
 .mrow{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:2px dashed #ecd8b0}.mrow b{flex:1}.mrow span{display:flex;gap:6px}.cust{object-fit:contain;filter:drop-shadow(0 3px 0 rgba(0,0,0,.18))}
 
+.mini{position:relative;background:#26262b;border:3px solid #e9e1d6;border-radius:12px;margin:6px 0;touch-action:none;overflow:hidden;cursor:grab}
+.mdock{position:absolute;left:0;top:0;right:0;background:#7b4527}
+.mphoto{position:absolute;background-size:cover;background-position:center;background-color:#8fd2ff;border:2px solid #ffe36e;box-shadow:0 0 0 1px #000}
+.place3{display:grid;grid-template-columns:repeat(3,52px);gap:6px;margin:6px 0 8px}.place3 .btn{padding:6px 0;font-size:16px}
+.placerow{display:flex;gap:16px;align-items:flex-start;margin:6px 0}.placerow .mini{flex:none;margin:0}
+
 </style>
 </head>
 <body data-screen="home">
@@ -209,7 +215,7 @@ const ago=t=>{const m=Math.round((Date.now()-t)/60000);if(m<1)return 'just now';
 
 /* ================= settings ================= */
 const DEF={sound:true,cast:true,wake:true,full:true,lockAnim:true,autoLock:false,
- track:true,input:'both',palm:true,brush:22,pmode:'area',tint:true,celebrate:true,timer:true,stretch:30,sparkle:false,smart:true,
+ track:true,input:'both',palm:true,brush:22,pmode:'area',tint:true,celebrate:true,timer:true,stretch:30,sparkle:false,smart:true,surround:'brown',
  gridColor:'auto',gridThick:1.6,gridOpacity:0.9,gridLabels:'edges',gridCols:5,pxPerCm:0,tourDone:false};
 let S=Object.assign({},DEF);
 try{Object.assign(S,JSON.parse(localStorage.getItem('l2gm.s')||'{}'))}catch(e){}
@@ -346,14 +352,14 @@ function drawCrop(ctx,p,W,H){const r=cropRect(p);ctx.imageSmoothingQuality='high
 
 /* ================= layout of the locked photo ================= */
 const DOCK=60,MARG=10;
-function lockRect(a,vw=innerWidth,vh=innerHeight){const aw=vw-MARG*2,ah=vh-DOCK-MARG*2;let w=Math.min(aw,ah*a),h=w/a;w=Math.floor(w);h=Math.floor(h);
- return {x:Math.round((vw-w)/2),y:Math.round(DOCK+MARG+(ah-h)/2),w,h}}
+function lockRect(a,lay,vw=innerWidth,vh=innerHeight){lay=lay||{s:1,ox:0,oy:0};const aw=vw-MARG*2,ah=vh-DOCK-MARG*2;let w=Math.min(aw,ah*a)*clamp(lay.s,.2,1),h;w=Math.max(40,Math.floor(w));h=Math.max(40,Math.floor(w/a));
+ return {x:Math.round(MARG+(aw-w)/2*(1+lay.ox)),y:Math.round(DOCK+MARG+(ah-h)/2*(1+lay.oy)),w,h}}
 
 /* ================= grid maths ================= */
 function gridDims(p,a){const g=p.grid;
- if(g.mode==='cm'&&S.pxPerCm){const r=lockRect(a),wc=r.w/S.pxPerCm,hc=r.h/S.pxPerCm;return {cols:clamp(Math.round(wc/g.cm),1,40),rows:clamp(Math.round(hc/g.cm),1,40),wc,hc}}
+ if(g.mode==='cm'&&S.pxPerCm){const r=lockRect(a,p.layout),wc=r.w/S.pxPerCm,hc=r.h/S.pxPerCm;return {cols:clamp(Math.round(wc/g.cm),1,40),rows:clamp(Math.round(hc/g.cm),1,40),wc,hc}}
  const cols=g.cols;const rows=g.square?clamp(Math.round(cols/a),1,40):g.rows;
- let wc=0,hc=0;if(S.pxPerCm){const r=lockRect(a);wc=r.w/S.pxPerCm;hc=r.h/S.pxPerCm}
+ let wc=0,hc=0;if(S.pxPerCm){const r=lockRect(a,p.layout);wc=r.w/S.pxPerCm;hc=r.h/S.pxPerCm}
  return {cols,rows,wc,hc}}
 const colName=i=>i<26?String.fromCharCode(65+i):String.fromCharCode(64+Math.floor(i/26))+String.fromCharCode(65+i%26);
 const cellName=(k,cols)=>colName(k%cols)+(Math.floor(k/cols)+1);
@@ -371,9 +377,11 @@ function boxBlur(src,w,h,r){const tmp=new Float32Array(w*h),out=new Float32Array
  for(let x=0;x<w;x++){let sum=tmp[x]*(r+1);for(let i=1;i<=r;i++)sum+=tmp[Math.min(i,h-1)*w+x];
   for(let y=0;y<h;y++){out[y*w+x]=sum/div;sum+=tmp[Math.min(y+r+1,h-1)*w+x]-tmp[Math.max(y-r,0)*w+x]}}
  return out}
-const defLook=()=>({mode:'color',glow:0,high:0,contrast:0,detail:0,lines:0});
+const defLook=()=>({mode:'color',glow:0,high:0,contrast:0,detail:0,lines:0,bold:0,lcolor:'dark'});
+const LC={dark:[25,15,10],white:[255,255,255],red:[235,40,40],blue:[20,80,235]};
+function dilate(src,w,h,r){const t=new Float32Array(w*h),o=new Float32Array(w*h);for(let y=0;y<h;y++){const b=y*w;for(let x=0;x<w;x++){let m=0;const a=Math.max(0,x-r),c=Math.min(w-1,x+r);for(let k=a;k<=c;k++){const v=src[b+k];if(v>m)m=v}t[b+x]=m}}for(let x=0;x<w;x++)for(let y=0;y<h;y++){let m=0;const a=Math.max(0,y-r),c=Math.min(h-1,y+r);for(let k=a;k<=c;k++){const v=t[k*w+x];if(v>m)m=v}o[y*w+x]=m}return o}
 function applyLook(cv,L){
- const {mode,glow,high,contrast,detail,lines}=L;
+ const {mode,glow,high,contrast,detail,lines}=L,bold=L.bold||0,lcolor=L.lcolor||'dark';
  if(mode==='color'&&!glow&&!high&&!contrast&&!detail&&!lines)return;
  const ctx=cv.getContext('2d'),W=cv.width,H=cv.height,N=W*H,img=ctx.getImageData(0,0,W,H),d=img.data;
  const lut=new Uint8ClampedArray(256);
@@ -389,10 +397,12 @@ function applyLook(cv,L){
  else if(mode==='tones'){const sm=boxBlur(Lm,W,H,Math.max(1,Math.round(big*.004)));for(let i=0,j=0;i<N;i++,j+=4){const q=Math.round(sm[i]/255*4)/4*255;d[j]=d[j+1]=d[j+2]=q}}
  else if(mode==='sketch')for(let i=0,j=0;i<N;i++,j+=4){const v=255*(.9+.1*Lm[i]/255);d[j]=d[j+1]=d[j+2]=v}
  if(lines>0||mode==='sketch'){const ls=mode==='sketch'?Math.max(lines,.5):lines,S1=boxBlur(Lm,W,H,Math.max(1,Math.round(big*.0012))),
-   t0=lerp(.22,.035,ls),t1=t0*2.4,A=mode==='sketch'?.96:.9;
+   t0=lerp(.2,.03,ls),t1=t0*2.2,A=mode==='sketch'?.97:.95,ln=new Float32Array(N);
   for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x,
    gx=-S1[i-W-1]-2*S1[i-1]-S1[i+W-1]+S1[i-W+1]+2*S1[i+1]+S1[i+W+1],gy=-S1[i-W-1]-2*S1[i-W]-S1[i-W+1]+S1[i+W-1]+2*S1[i+W]+S1[i+W+1],
-   m=Math.sqrt(gx*gx+gy*gy)/1020;if(m<t0)continue;const k=1-smooth(t0,t1,m)*A,j=i*4;d[j]*=k;d[j+1]*=k;d[j+2]*=k}}
+   m=Math.sqrt(gx*gx+gy*gy)/1020;if(m>=t0)ln[i]=smooth(t0,t1,m)}
+  const br=Math.round(bold*big*.0016),LN=br>0?dilate(ln,W,H,br):ln,col=LC[(mode==='sketch'&&lcolor==='white')?'dark':lcolor]||LC.dark;
+  for(let i=0;i<N;i++){const a=LN[i]*A;if(a<.01)continue;const j=i*4;d[j]+=(col[0]-d[j])*a;d[j+1]+=(col[1]-d[j+1])*a;d[j+2]+=(col[2]-d[j+2])*a}}
  ctx.putImageData(img,0,0)}
 const work=document.createElement('canvas');
 function renderPhoto(st,p,draft){const q=draft?.5:1,W=Math.max(2,Math.round(st.px.w*q)),H=Math.max(2,Math.round(st.px.h*q));
@@ -403,12 +413,12 @@ function renderPhoto(st,p,draft){const q=draft?.5:1,W=Math.max(2,Math.round(st.p
 function drawGrid(st,p,cols,rows){
  const c=st.grid.getContext('2d'),W=st.px.w,H=st.px.h,s=st.s,g=p.grid;c.clearRect(0,0,W,H);
  const lw=Math.max(1,g.thick*s),op=g.opacity,auto=g.color==='auto';
- const path=new Path2D();
- for(let i=0;i<=cols;i++){const x=clamp(i*W/cols,lw/2,W-lw/2);path.moveTo(x,0);path.lineTo(x,H)}
- for(let j=0;j<=rows;j++){const y=clamp(j*H/rows,lw/2,H-lw/2);path.moveTo(0,y);path.lineTo(W,y)}
+ const path=new Path2D(),pm=new Path2D(),mj=g.major||0;
+ for(let i=0;i<=cols;i++){const x=clamp(i*W/cols,lw/2,W-lw/2);const P=(mj&&i%mj===0)?pm:path;P.moveTo(x,0);P.lineTo(x,H)}
+ for(let j=0;j<=rows;j++){const y=clamp(j*H/rows,lw/2,H-lw/2);const P=(mj&&j%mj===0)?pm:path;P.moveTo(0,y);P.lineTo(W,y)}
  c.lineCap='butt';
- if(auto){c.strokeStyle=`rgba(0,0,0,${.55*op})`;c.lineWidth=lw+2.4*s;c.stroke(path);c.strokeStyle=`rgba(255,255,255,${op})`;c.lineWidth=lw;c.stroke(path)}
- else{c.globalAlpha=op;c.strokeStyle=g.color;c.lineWidth=lw;c.stroke(path);c.globalAlpha=1}
+ if(g.show!==false){const dr=(P,w)=>{if(auto){c.strokeStyle=`rgba(0,0,0,${.55*op})`;c.lineWidth=w+2.4*s;c.stroke(P);c.strokeStyle=`rgba(255,255,255,${op})`;c.lineWidth=w;c.stroke(P)}
+  else{c.globalAlpha=op;c.strokeStyle=g.color;c.lineWidth=w;c.stroke(P);c.globalAlpha=1}};dr(path,lw);if(mj)dr(pm,lw*2)}
  if(g.labels!=='none'){const fs=Math.round(12*s);c.font=`700 ${fs}px Fredoka,ui-rounded,system-ui,sans-serif`;c.textBaseline='middle';
   const lum=auto?0:(parseInt(g.color.slice(1,3),16)*.3+parseInt(g.color.slice(3,5),16)*.59+parseInt(g.color.slice(5,7),16)*.11);
   const fill=auto?'#fff':g.color,halo=auto?'rgba(0,0,0,.75)':(lum<110?'rgba(255,255,255,.85)':'rgba(0,0,0,.7)');
@@ -438,7 +448,9 @@ function slider(label,path,min,max,step,f,extra=''){const v=getVal(path);return 
 function chips(path,opts,extra=''){const v=getVal(path);return `<div class="chips" ${extra}>${opts.map(([val,t])=>`<button class="chip ${String(v)===String(val)?'on':''}" data-chip="${path}" data-v="${val}">${t}</button>`).join('')}</div>`}
 function tgl(label,path,desc=''){return `<label class="tgl"><span>${label}${desc?`<small>${desc}</small>`:''}</span><input type="checkbox" data-bind="${path}" ${getVal(path)?'checked':''}><i></i></label>`}
 function setBind(path,v){const [o,k]=getRef(path);o[k]=v;if(path[0]==='S'){saveS();Hook.onS(path,v)}else Ctx.changed(path,v)}
-const Hook={onS(path,v){if(path==='S.cast')document.body.classList.toggle('nocast',!v);if(path==='S.sound'&&v)Snd.unlock()}};
+const SURR={black:'#000',brown:'#1f120b',gray:'#4a4a4f'};
+function applySurround(){document.documentElement.style.setProperty('--lkbg',SURR[S.surround]||SURR.brown)}
+const Hook={onS(path,v){if(path==='S.surround')applySurround();if(path==='S.cast')document.body.classList.toggle('nocast',!v);if(path==='S.sound'&&v)Snd.unlock()}};
 document.addEventListener('input',e=>{const t=e.target,b=t.dataset&&t.dataset.bind;if(!b)return;
  const v=t.type==='range'?parseFloat(t.value):t.type==='checkbox'?t.checked:t.value;setBind(b,v);
  if(t.type==='range'){const o=t.closest('.row').querySelector('.val');if(o)o.textContent=fmtVal(t.dataset.f,v)}});
@@ -446,7 +458,7 @@ document.addEventListener('click',e=>{const c=e.target.closest('[data-chip]');if
  const path=c.dataset.chip;$$(`[data-chip="${path}"]`).forEach(b=>b.classList.toggle('on',b===c));setBind(path,v)});
 function lightHTML(p){return `${chips('P.look.mode',[['color','🎨 Color'],['bw','⚫ B&amp;W'],['tones','🎚 Tones'],['sketch','✏️ Sketch']])}
  <div class="presets"><button class="btn small mint" data-act="autotune">✨ Auto-tune</button><button class="btn small cream" data-act="preset" data-v="dark">🌑 Dark photo</button><button class="btn small cream" data-act="preset" data-v="wash">🌕 Washed out</button><button class="btn small cream" data-act="preset" data-v="max">✨ Max drawable</button><button class="btn small cream" data-act="preset" data-v="reset">↺ Reset</button></div>
- ${slider('☀️ Glow (lift darks)','P.look.glow',0,1,.01,'pct')}${slider('🌤 Tame bright areas','P.look.high',0,1,.01,'pct')}${slider('◐ Contrast','P.look.contrast',-1,1,.01,'pct')}${slider('🔍 Detail boost','P.look.detail',0,1,.01,'pct')}${slider('✏️ Outlines','P.look.lines',0,1,.01,'pct')}`}
+ ${slider('☀️ Glow (lift darks)','P.look.glow',0,1,.01,'pct')}${slider('🌤 Tame bright areas','P.look.high',0,1,.01,'pct')}${slider('◐ Contrast','P.look.contrast',-1,1,.01,'pct')}${slider('🔍 Detail boost','P.look.detail',0,1,.01,'pct')}${slider('✏️ Outlines','P.look.lines',0,1,.01,'pct')}${slider('🖍 Outline boldness','P.look.bold',0,1,.01,'pct')}<div class="rowc"><span>Outline color</span><div class="swatches">${[['dark','#222'],['white','#fff'],['red','#eb2828'],['blue','#1450eb']].map(([v,c])=>`<button class="sw ${p.look.lcolor===v?'on':''}" data-chip="P.look.lcolor" data-v="${v}" style="--c:${c}" aria-label="${v}"></button>`).join('')}</div></div>`}
 /* smart analysis: looks at the photo and suggests light + grid settings */
 function analyzePhoto(p){const W=96,H=Math.max(24,Math.round(96/cropRect(p).a)),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});drawCrop(x,p,W,H);
  const d=x.getImageData(0,0,W,H).data,L=new Float32Array(W*H);let sum=0,br=0,dk=0;
@@ -454,10 +466,10 @@ function analyzePhoto(p){const W=96,H=Math.max(24,Math.round(96/cropRect(p).a)),
  const n=W*H,mean=sum/n;let v=0;for(let i=0;i<n;i++)v+=(L[i]-mean)**2;const sd=Math.sqrt(v/n);
  let e=0;for(let y=1;y<H-1;y++)for(let q=1;q<W-1;q++){const i=y*W+q;if(Math.abs(L[i+1]-L[i-1])+Math.abs(L[i+W]-L[i-W])>.16)e++}
  const edge=e/n,bright=br/n,dark=dk/n,r=v=>Math.round(v*100)/100;
- const look={mode:'color',glow:r(clamp((.45-mean)*2.2,0,.8)),high:r(clamp((bright-.12)*2.6,0,.8)),contrast:r(clamp((.2-sd)*3,0,.5)),detail:r(edge<.08?.45:.25),lines:r(bright>.22?clamp(bright*1.2,.3,.6):edge<.05?.3:0)};
+ const look={mode:'color',glow:r(clamp((.45-mean)*2.2,0,.8)),high:r(clamp((bright-.12)*2.6,0,.8)),contrast:r(clamp((.2-sd)*3,0,.5)),detail:r(edge<.08?.45:.25),lines:r(bright>.22?clamp(bright*1.2,.3,.6):edge<.05?.3:0),bold:bright>.22||edge<.05?.35:0,lcolor:'dark'};
  const notes=[];if(look.glow>.25)notes.push('dark photo → Glow');if(look.high>.25)notes.push('bright areas tamed');if(look.lines>.25)notes.push('outlines on');if(look.contrast>.2)notes.push('flat → more contrast');
  return {look,cols:clamp(Math.round(4+edge*22),4,12),notes,mean,edge}}
-const PRESETS={dark:{mode:'color',glow:.65,high:0,contrast:.15,detail:.35,lines:0},wash:{mode:'color',glow:0,high:.7,contrast:.35,detail:.45,lines:.3},max:{mode:'bw',glow:.35,high:.45,contrast:.3,detail:.5,lines:.55},reset:defLook()};
+const PRESETS={dark:{mode:'color',glow:.65,high:0,contrast:.15,detail:.35,lines:0},wash:{mode:'color',glow:0,high:.7,contrast:.35,detail:.45,lines:.4,bold:.35,lcolor:'dark'},max:{mode:'bw',glow:.35,high:.45,contrast:.3,detail:.5,lines:.6,bold:.5,lcolor:'dark'},reset:defLook()};
 
 /* ================= UI plumbing ================= */
 function go(name){$$('.screen').forEach(s=>s.classList.toggle('on',s.id===name));document.body.dataset.screen=name}
@@ -471,10 +483,11 @@ function confirmBox({title,text,ok='Yes',cancel='Cancel',who='nibbles',mood='wow
 const TIPS=['Turn the brightness all the way up — and switch off True Tone &amp; Night Shift! ☀️','Thin paper is easier to trace through. Baking paper is amazing! 🧁','Use 🎯 Focus to draw one square at a time.','Tap ✔ when a square is finished — it counts for your progress!','Set Auto-Lock to “Never” so the screen stays awake. 😴','Tap the little 🔒 three times to leave a locked grid.','Add me to your Home Screen for real full-screen mode! 📲','Dark photo? Try the ☀️ Glow slider. Washed out? Try Outlines!'];
 
 /* ================= library ================= */
-const Lib={items:[],async refresh(){this.items=(await DB.all()).sort((a,b)=>b.updated-a.updated)},get(id){return this.items.find(p=>p.id===id)}};
+function fixP(p){p.look=Object.assign(defLook(),p.look||{});p.layout=Object.assign({s:1,ox:0,oy:0},p.layout||{});p.grid=Object.assign({show:true,major:0},p.grid||{});return p}
+const Lib={items:[],async refresh(){this.items=(await DB.all()).map(fixP).sort((a,b)=>b.updated-a.updated)},get(id){return this.items.find(p=>p.id===id)}};
 const newProject=(name,thumb)=>({id:uid(),name,created:Date.now(),updated:Date.now(),thumb,
  crop:{rot:0,aspect:0,paper:'photo',flip:false,zoom:1,cx:.5,cy:.5},
- grid:{mode:'count',cols:S.gridCols,rows:7,square:true,cm:2,color:S.gridColor,thick:S.gridThick,opacity:S.gridOpacity,labels:S.gridLabels},
+ layout:{s:1,ox:0,oy:0},grid:{show:true,major:0,mode:'count',cols:S.gridCols,rows:7,square:true,cm:2,color:S.gridColor,thick:S.gridThick,opacity:S.gridOpacity,labels:S.gridLabels},
  look:defLook(),prog:null,pct:0,timeMs:0,resisted:0,mile:0});
 
 async function prepImage(file){const url=URL.createObjectURL(file);let img;try{img=await loadImg(url)}finally{URL.revokeObjectURL(url)}
@@ -506,13 +519,13 @@ function openSheet(id){const p=Lib.get(id);if(!p)return;
 
 /* ================= prepare screen ================= */
 const Prep={p:null,st:null,tab:'frame',isNew:false,buf:null,orig:'',ro:null,
- async open(p,blob,isNew){this.p=p;this.isNew=isNew;this.blob=blob;Ctx.p=p;Ctx.changed=(path)=>this.changed(path);this.tab='frame';
+ async open(p,blob,isNew){fixP(p);this.p=p;this.isNew=isNew;this.blob=blob;Ctx.p=p;Ctx.changed=(path)=>this.changed(path);this.tab='frame';
   await Src.load(p.id,blob);if(isNew&&p.crop.paper==='photo'){const cr=cropRect(p);p.crop.cx=.5}
   this.orig=JSON.stringify(p.crop);go('prep');this.build();
   if(isNew&&S.smart){const a=analyzePhoto(p);Object.assign(p.look,a.look);p.grid.cols=a.cols;this.renderTab();this.renderAll();toast('✨ Auto-tuned for this photo'+(a.notes.length?': '+a.notes.join(', '):'')+' — tweak anytime',4200)}return true},
  build(){$('#prep').innerHTML=`<div class="prepwrap"><header class="ptop"><button class="btn small cream" data-act="prepBack">⬅</button><input class="nameinput" data-bind="P.name" maxlength="28" value="${esc(this.p.name)}" aria-label="Grid name"><button class="btn small mint" data-act="prepSave">💾 Save</button></header>
   <div class="pbody"><div class="pstage" id="pStage"><div class="stagebox" id="pBox"><canvas class="c-photo"></canvas><canvas class="c-tint"></canvas><canvas class="c-grid"></canvas><div class="pad" id="pPad"></div></div><div class="pinfo" id="pInfo"></div></div>
-  <aside class="ppanel"><nav class="tabs">${[['frame','📐 Frame'],['grid','🔲 Grid'],['light','☀️ Light']].map(([k,t])=>`<button class="tab ${this.tab===k?'on':''}" data-act="tab" data-v="${k}">${t}</button>`).join('')}</nav><div class="tabbody" id="pTab"></div>
+  <aside class="ppanel"><nav class="tabs">${[['frame','📐 Frame'],['place','📍 Place'],['grid','🔲 Grid'],['light','☀️ Light']].map(([k,t])=>`<button class="tab ${this.tab===k?'on':''}" data-act="tab" data-v="${k}">${t}</button>`).join('')}</nav><div class="tabbody" id="pTab"></div>
   <div class="pfoot"><button class="btn big lockbtn" data-act="lockit">🔒 LOCK IT IN!</button></div></aside></div></div>`;
   this.st=makeStage($('#pBox'));this.renderTab();this.bindPad();
   if(this.ro)this.ro.disconnect();this.ro=new ResizeObserver(()=>{if(document.body.dataset.screen==='prep')this.layout()});this.ro.observe($('#pStage'));
@@ -520,15 +533,19 @@ const Prep={p:null,st:null,tab:'frame',isNew:false,buf:null,orig:'',ro:null,
  renderTab(){const p=this.p,el=$('#pTab');if(!el)return;let h='';
   if(this.tab==='frame'){h=`<p class="hint">👆 Drag the photo to choose what sits on your paper. Pinch (or use the slider) to zoom.</p><div class="chips paper">${PAPERS.map(([id,t])=>`<button class="chip ${p.crop.paper===id?'on':''}" data-act="paper" data-v="${id}">${t}</button>`).join('')}</div>
    <div class="btnrow"><button class="btn small cream" data-act="flip">⤾ Flip paper</button><button class="btn small cream" data-act="rot">⟳ Rotate photo</button><button class="btn small cream" data-act="recenter">🎯 Center</button></div>${slider('🔎 Zoom','P.crop.zoom',1,5,.01,'x')}`}
+  else if(this.tab==='place'){const mw=170,mh=Math.round(mw*innerHeight/innerWidth);
+   h=`<p class="hint">Make the photo smaller for a small paper, then drag it to where your paper sits on the screen.</p><div class="placerow"><div class="mini" id="mini" style="width:${mw}px;height:${mh}px"><div class="mdock" style="height:${Math.round(DOCK*mw/innerWidth)}px"></div><div class="mphoto" id="mPh"></div></div>
+   <div><div class="place3">${[[-1,-1,'⬉'],[0,-1,'⬆'],[1,-1,'⬈'],[-1,0,'⬅'],[0,0,'●'],[1,0,'➡'],[-1,1,'⬋'],[0,1,'⬇'],[1,1,'⬊']].map(([x,y,t])=>`<button class="btn small cream" data-act="place" data-v="${x},${y}">${t}</button>`).join('')}</div>
+   ${S.pxPerCm?`<div class="rowc"><span>Fit to paper</span><div class="chips">${[['A6','A6'],['A5','A5'],['A4','A4']].map(([v,t])=>`<button class="chip" data-act="fitpaper" data-v="${v}">${t}</button>`).join('')}</div></div>`:`<p class="hint warn">Calibrate the ruler to see real cm and fit exact paper sizes.</p><button class="btn small sky" data-act="ruler">📏 Calibrate ruler</button>`}</div></div>${slider('📏 Size','P.layout.s',.2,1,.01,'pct')}<p class="hint" id="cmInfo"></p>`}
   else if(this.tab==='grid'){const g=p.grid;
    h=`${chips('P.grid.mode',[['count','🔢 By count'],['cm','📏 By cm']])}`+
    (g.mode==='count'?`${slider('Columns','P.grid.cols',2,20,1,'n')}${tgl('Square cells','P.grid.square','Rows are picked automatically')}${g.square?'':slider('Rows','P.grid.rows',1,30,1,'n')}`
     :`${slider('Square size','P.grid.cm',.5,10,.5,'cm')}${S.pxPerCm?'':`<p class="hint warn">Calibrate your screen ruler first so cm are real.</p><button class="btn small sky" data-act="ruler">📏 Calibrate ruler</button>`}`)+
-   `<div class="rowc"><span>Line color</span><div class="swatches">${[['auto','auto'],['#000000','#000000'],['#ffffff','#ffffff'],['#ff2d55','#ff2d55'],['#0a84ff','#0a84ff'],['#34c759','#34c759'],['#ff9f0a','#ff9f0a']].map(([v,c])=>`<button class="sw ${g.color===v?'on':''} ${v==='auto'?'auto':''}" data-chip="P.grid.color" data-v="${v}" style="--c:${c}" aria-label="${v}"></button>`).join('')}</div></div>
+   `${tgl('Show grid lines','P.grid.show','Turn off to keep only labels or none')}<div class="rowc"><span>Bold every</span>${chips('P.grid.major',[[0,'Off'],[2,'2'],[3,'3'],[4,'4'],[5,'5']])}</div><div class="rowc"><span>Line color</span><div class="swatches">${[['auto','auto'],['#000000','#000000'],['#ffffff','#ffffff'],['#ff2d55','#ff2d55'],['#0a84ff','#0a84ff'],['#34c759','#34c759'],['#ff9f0a','#ff9f0a']].map(([v,c])=>`<button class="sw ${g.color===v?'on':''} ${v==='auto'?'auto':''}" data-chip="P.grid.color" data-v="${v}" style="--c:${c}" aria-label="${v}"></button>`).join('')}</div></div>
    ${slider('Line thickness','P.grid.thick',.6,5,.2,'th')}${slider('Line strength','P.grid.opacity',.2,1,.05,'pct')}
    <div class="rowc"><span>Labels</span>${chips('P.grid.labels',[['none','None'],['edges','Edges'],['cells','Cells']])}</div>`}
   else h=`<p class="hint">Make dark photos glow and tame bright spots — still drawable, never a blob of light.</p>${lightHTML(p)}<p class="hint">💡 Max out iPad brightness, turn off True Tone &amp; Night Shift.</p>`;
-  el.innerHTML=h;$$('.tab').forEach(t=>t.classList.toggle('on',t.dataset.v===this.tab))},
+  el.innerHTML=h;if(this.tab==='place'){this.bindMini();this.updateMini()}$$('.tab').forEach(t=>t.classList.toggle('on',t.dataset.v===this.tab))},
  layout(){const box=$('#pStage');if(!box||!this.st)return;const r=box.getBoundingClientRect();if(r.width<50)return;const cr=cropRect(this.p);
   const mw=r.width-28,mh=r.height-64;let w=Math.floor(Math.min(mw,mh*cr.a)),h=Math.floor(w/cr.a);if(h>mh){h=Math.floor(mh);w=Math.floor(h*cr.a)}
   sizeStage(this.st,Math.max(40,w),Math.max(40,h));this.renderAll()},
@@ -537,9 +554,18 @@ const Prep={p:null,st:null,tab:'frame',isNew:false,buf:null,orig:'',ro:null,
  info(){const gd=this.gd;if(!gd)return;$('#pInfo').innerHTML=`${gd.cols} × ${gd.rows} squares${gd.wc?` · ≈ ${gd.wc.toFixed(1)} × ${gd.hc.toFixed(1)} cm on screen`:''}`},
  queue(){if(!this._raf)this._raf=requestAnimationFrame(()=>{this._raf=0;renderPhoto(this.st,this.p,true)});clearTimeout(this._t);this._t=setTimeout(()=>renderPhoto(this.st,this.p,false),260)},
  changed(path){if(path==='P.name')return;
+  if(path.startsWith('P.layout')){this.updateMini();this.gridNow();this.info();return}
   if(path.startsWith('P.crop')){if(path==='P.crop.zoom'){this.fixCrop();this.queue();this.gridNow();return}this.layout()}
   else if(path.startsWith('P.grid')){if(path==='P.grid.mode'||path==='P.grid.square')this.renderTab();this.gridNow();this.info()}
   else if(path.startsWith('P.look'))this.queue()},
+ updateMini(){const m=$('#mini');if(!m)return;const p=this.p,a=cropRect(p).a,r=lockRect(a,p.layout),k=m.clientWidth/innerWidth||1,ph=$('#mPh');
+  ph.style.cssText=`left:${r.x*k}px;top:${r.y*k}px;width:${r.w*k}px;height:${r.h*k}px;background-image:url(${this._mt||''})`;
+  const ci=$('#cmInfo');if(ci)ci.textContent=S.pxPerCm?`Photo is about ${(r.w/S.pxPerCm).toFixed(1)} × ${(r.h/S.pxPerCm).toFixed(1)} cm on screen`:`Photo is ${r.w} × ${r.h} px on screen`},
+ bindMini(){const m=$('#mini');if(!m)return;this._mt=makeThumb(this.st.photo,this.st.px.w,this.st.px.h);let drag=null;const k=()=>m.clientWidth/innerWidth;
+  m.onpointerdown=e=>{m.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]};
+  m.onpointermove=e=>{if(!drag)return;const dx=(e.clientX-drag[0])/k(),dy=(e.clientY-drag[1])/k();drag=[e.clientX,e.clientY];const p=this.p,r=lockRect(cropRect(p).a,p.layout),aw=innerWidth-MARG*2,ah=innerHeight-DOCK-MARG*2,fx=(aw-r.w)/2,fy=(ah-r.h)/2;
+   if(fx>1)p.layout.ox=clamp((r.x+dx-MARG)/fx-1,-1,1);if(fy>1)p.layout.oy=clamp((r.y+dy-DOCK-MARG)/fy-1,-1,1);this.updateMini();this.gridNow()};
+  m.onpointerup=m.onpointercancel=()=>{drag=null;this.info()}},
  fixCrop(){const r=cropRect(this.p);this.p.crop.cx=r.cx/r.rw;this.p.crop.cy=r.cy/r.rh},
  bindPad(){const pad=$('#pPad'),ptr=new Map();
   pad.addEventListener('pointerdown',e=>{pad.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY])});
@@ -563,7 +589,7 @@ const Prep={p:null,st:null,tab:'frame',isNew:false,buf:null,orig:'',ro:null,
 function openSettings(){
  const b=openModal(`<div class="mhead"><h2>⚙️ Settings</h2><button class="btn small mint" data-act="close">Done</button></div>
  <div class="sgroup"><h4>🎵 General</h4>${tgl('Sound effects','S.sound','ching, bing &amp; pops')}${tgl('Smart auto-tune','S.smart','New photos get light &amp; grid settings picked for them')}${tgl('Cookie friends','S.cast','Characters &amp; speech bubbles')}</div>
- <div class="sgroup"><h4>🔒 Locking</h4>${tgl('Auto fullscreen','S.full','Hides browser bars when you lock')}${tgl('Keep screen awake','S.wake','While locked')}${tgl('Lock-in animation','S.lockAnim')}${tgl('Instant lock','S.autoLock','Skip the prepare screen after picking a photo')}<div class="rowc"><span>Stretch reminder</span>${chips('S.stretch',[[0,'Off'],[20,'20m'],[30,'30m'],[45,'45m'],[60,'60m']])}</div></div>
+ <div class="sgroup"><h4>🔒 Locking</h4>${tgl('Auto fullscreen','S.full','Hides browser bars when you lock')}${tgl('Keep screen awake','S.wake','While locked')}${tgl('Lock-in animation','S.lockAnim')}${tgl('Instant lock','S.autoLock','Skip the prepare screen after picking a photo')}<div class="rowc"><span>Around the photo</span>${chips('S.surround',[['black','Black'],['brown','Brown'],['gray','Gray']])}</div><div class="rowc"><span>Stretch reminder</span>${chips('S.stretch',[[0,'Off'],[20,'20m'],[30,'30m'],[45,'45m'],[60,'60m']])}</div></div>
  <div class="sgroup"><h4>📈 Progress tracking</h4>${tgl('Track progress','S.track','Counts every part of the picture you touch')}<div class="rowc"><span>Count touches from</span>${chips('S.input',[['both','Both'],['finger','Finger'],['pencil','Pencil']])}</div>${tgl('Ignore palms','S.palm','Skips very big touches')}${slider('Brush size','S.brush',8,80,1,'px')}<div class="rowc"><span>Progress style</span>${chips('S.pmode',[['area','Area'],['dark','Dark-weighted']])}</div><small class="note">Area: every bit of picture counts the same. Dark-weighted: dark parts that need more drawing count more.</small>${tgl('Show covered tint','S.tint')}${tgl('Show timer','S.timer')}${tgl('Celebrate milestones','S.celebrate')}${tgl('Touch sparkles','S.sparkle')}</div>
  <div class="sgroup"><h4>🔲 New grid defaults</h4>${slider('Columns','S.gridCols',2,20,1,'n')}<div class="rowc"><span>Line color</span><div class="swatches">${['auto','#000000','#ffffff','#ff2d55','#0a84ff','#34c759','#ff9f0a'].map(v=>`<button class="sw ${S.gridColor===v?'on':''} ${v==='auto'?'auto':''}" data-chip="S.gridColor" data-v="${v}" style="--c:${v}"></button>`).join('')}</div></div><div class="rowc"><span>Labels</span>${chips('S.gridLabels',[['none','None'],['edges','Edges'],['cells','Cells']])}</div></div>
  <div class="sgroup"><h4>🎨 My mascots</h4><p class="note">Use your own drawings instead of the built-in cookies. Pictures with a transparent background look best.</p>${Object.keys(Cast.info).map(k=>`<div class="mrow">${Cast.svg(k,'happy',46)}<b>${Cast.info[k].name}</b><span><button class="btn small sky" data-act="mpick" data-k="${k}">Upload</button>${Mascot.map[k]?`<button class="btn small cream" data-act="mclear" data-k="${k}">Reset</button>`:''}</span></div>`).join('')}</div>
@@ -608,11 +634,11 @@ const Lock={active:false,p:null,st:null,rect:null,a:1,cols:1,rows:1,P:null,done:
   this.active=true;this.sessionMs=0;history.pushState({l2g:1},'');Awake.on();clearInterval(this._tick);this._tick=setInterval(()=>this.tick(),1000);
   await sleep(Math.max(0,1250-(performance.now()-t0)));if(fx){fx.classList.add('out');setTimeout(()=>fx.remove(),500)}
   this.say(pick(['Locked &amp; loaded! 🎨','Photo glued down! 😎','Draw away! ✏️']),'cheer',3600)},
- async start(p){this.p=p;Ctx.p=p;Ctx.changed=path=>this.changed(path);await Src.load(p.id);
+ async start(p){fixP(p);this.p=p;Ctx.p=p;Ctx.changed=path=>this.changed(path);await Src.load(p.id);
   const cr=cropRect(p);this.a=cr.a;this.vw=innerWidth;this.vh=innerHeight;this.blocked=false;$('#rotWarn').classList.remove('on');
   this.mascot=pick(['nibbles','jammy','waffy']);this.focus=-1;this.exitN=0;this.layoutStage();
   this.initProg(p,cr);this.buildDock();this.buildSheet();this.syncFocus();this.refreshPct(true)},
- layoutStage(){const p=this.p,r=this.rect=lockRect(this.a,this.vw,this.vh),host=$('#lkBox');host.style.left=r.x+'px';host.style.top=r.y+'px';
+ layoutStage(){const p=this.p,r=this.rect=lockRect(this.a,p.layout,this.vw,this.vh),host=$('#lkBox');host.style.left=r.x+'px';host.style.top=r.y+'px';
   const pad=$('#lkPad');pad.style.cssText=`left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
   this.st=makeStage(host);sizeStage(this.st,r.w,r.h);renderPhoto(this.st,p,false);
   const gd=gridDims(p,this.a);this.cols=gd.cols;this.rows=gd.rows;drawGrid(this.st,p,this.cols,this.rows);
@@ -652,7 +678,7 @@ const Lock={active:false,p:null,st:null,rect:null,a:1,cols:1,rows:1,P:null,done:
   <button class="dk-btn" data-act="lkLight" aria-label="Light tools">☀️</button>
   <button class="dk-btn exit" id="dkExit" data-act="lkExit" data-n="0" aria-label="Tap three times to unlock">🔒<i><u></u><u></u><u></u></i></button>`;
   $('#dock').classList.toggle('nofocus',this.focus<0);this.resetSay()},
- buildSheet(){$('#lkSheet').innerHTML=`<div class="mhead"><h3>☀️ Light tools</h3><button class="btn small mint" data-act="lkLight">Done</button></div>${lightHTML(this.p)}`},
+ buildSheet(){$('#lkSheet').innerHTML=`<div class="mhead"><h3>☀️ Light &amp; grid</h3><button class="btn small mint" data-act="lkLight">Done</button></div>${tgl('Show grid lines','P.grid.show')}<div class="rowc"><span>Labels</span>${chips('P.grid.labels',[['none','None'],['edges','Edges'],['cells','Cells']])}</div>${lightHTML(this.p)}`},
  eta(){const p=this.p,v=p.pct||0,t=(p.timeMs||0)/60000;if(v<3||t<1.5||v>=99)return '';const m=Math.round(t*(100-v)/v);return m<1?' · almost done!':m>=90?` · ~${(m/60).toFixed(1)} h left`:` · ~${m} min left`},
  resetSay(){this._sayT=0;const t=$('#dkSay');if(t)t.innerHTML=`🔒 ${this.cols}×${this.rows} grid${this.eta()}`;const a=$('#dkAv');if(a)a.innerHTML=Cast.svg(this.mascot,'happy',44);this.updTime()},
  say(text,mood='happy',ms=3200,who){const t=$('#dkSay'),a=$('#dkAv');if(!t)return;t.innerHTML=text;a.innerHTML=Cast.svg(who||this.mascot,mood,44);a.classList.remove('hop');void a.offsetWidth;a.classList.add('hop');
@@ -676,7 +702,7 @@ const Lock={active:false,p:null,st:null,rect:null,a:1,cols:1,rows:1,P:null,done:
   if(!was){Snd.pop();const nx=this.firstUndone(k);if(this.done.every(Boolean)){this.focus=k}else this.focus=nx}this.syncFocus()},
  toggleSheet(){const s=$('#lkSheet');s.classList.toggle('on');Snd.tick()},
  /* ---- looks ---- */
- changed(path){if(path.startsWith('P.look')){clearTimeout(this._lt);if(!this._lr)this._lr=requestAnimationFrame(()=>{this._lr=0;renderPhoto(this.st,this.p,true)});
+ changed(path){if(path.startsWith('P.grid')){drawGrid(this.st,this.p,this.cols,this.rows);clearTimeout(this._gt);this._gt=setTimeout(()=>this.save(),400);return}if(path.startsWith('P.look')){clearTimeout(this._lt);if(!this._lr)this._lr=requestAnimationFrame(()=>{this._lr=0;renderPhoto(this.st,this.p,true)});
    this._lt=setTimeout(()=>{renderPhoto(this.st,this.p,false);this.save()},260)}},
  /* ---- exit ---- */
  tapExit(){clearTimeout(this._et);const b=$('#dkExit');this.exitN++;b.dataset.n=this.exitN;Snd.tick();
@@ -785,6 +811,10 @@ const ACT={
  tourReset(b){S.tourDone=false;saveS();closeModal(b);setTimeout(()=>Tour.start(),150)},
  async clearAll(b){if(await confirmBox({title:'Delete ALL grids?',text:'Every saved grid and all progress will be removed.',ok:'Delete all',danger:true,who:'mallow',mood:'wow'})){await DB.clear();closeModal(b);await renderHome();toast('🗑 All gone')}},
  autotune(){const p=Ctx.p,a=analyzePhoto(p);Object.assign(p.look,a.look);Snd.pop();toast('✨ '+(a.notes.length?a.notes.join(', '):'Photo looks balanced'),3200);if(Lock.active){Lock.buildSheet();Lock.changed('P.look')}else{if(Prep.tab==='grid'){p.grid.cols=a.cols}Prep.renderTab();Prep.queue()}},
+ place(b){const [x,y]=b.dataset.v.split(',').map(Number),L=Prep.p.layout;L.ox=x;L.oy=y;Prep.updateMini();Prep.gridNow();Prep.info()},
+ fitpaper(b){const P={A6:[10.5,14.8],A5:[14.8,21],A4:[21,29.7]}[b.dataset.v],p=Prep.p,a=cropRect(p).a,wcm=a>=1?P[1]:P[0],full=lockRect(a,{s:1,ox:0,oy:0}).w,need=wcm*S.pxPerCm,s=need/full;
+  if(s>1){p.layout.s=1;toast(`That's bigger than this screen (max ≈ ${(full/S.pxPerCm).toFixed(1)} cm wide)`,3600)}else p.layout.s=Math.max(.2,s);
+  const sl=$('[data-bind="P.layout.s"]');if(sl){sl.value=p.layout.s;sl.closest('.row').querySelector('.val').textContent=fmtVal('pct',p.layout.s)}Prep.updateMini();Prep.gridNow();Prep.info();Snd.pop()},
  mpick(b){const f=$('#mfile');f.dataset.k=b.dataset.k;f.value='';f.click()},
  mclear(b){Mascot.clear(b.dataset.k);closeModal(b);openSettings();renderHome()},
  lkExit(){Lock.tapExit()},lkExitNow(b){closeModal(b);Lock.exit()},lkFocus(){Lock.toggleFocus()},lkPrev(){Lock.step(-1)},lkNext(){Lock.step(1)},lkDone(){Lock.markDone()},lkLight(){Lock.toggleSheet()},lkRefit(){Lock.refit()}
@@ -803,7 +833,7 @@ $('#mfile').addEventListener('change',async e=>{const f=e.target.files&&e.target
  try{if(await Mascot.set(k,f)){toast('🎨 New mascot saved!');$$('#modals .modal-back').forEach(m=>m.remove());openSettings();renderHome()}else toast('😕 That picture is too big to store')}catch(err){toast('😕 Couldn’t read that picture')}});
 document.addEventListener('dragover',e=>e.preventDefault());
 document.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer&&e.dataTransfer.files[0];if(f&&/^image\//.test(f.type)&&document.body.dataset.screen==='home')startNew(f,f.name.replace(/\.[^.]+$/,'').slice(0,24))});
-async function init(){document.body.classList.toggle('nocast',!S.cast);await DB.open();if(DB.failed)toast('Private mode: grids won’t be kept after closing the tab.',5000);
+async function init(){document.body.classList.toggle('nocast',!S.cast);applySurround();await DB.open();if(DB.failed)toast('Private mode: grids won’t be kept after closing the tab.',5000);
  makeBg();Lock.bind();setIcon();await renderHome();go('home');
  try{Sample.blob=await makeSample();Sample.url=URL.createObjectURL(Sample.blob);document.documentElement.style.setProperty('--sample',`url(${Sample.url})`)}catch(e){console.error('sample',e)}
  if(!S.tourDone)welcome()}
